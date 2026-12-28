@@ -24,6 +24,27 @@ jobs:
           python-version: "3.12"
       - run: python -m unittest discover -s tests -v
       - run: python demo.py
+      - name: Capture first run with an empty Windows profile
+        if: runner.os == 'Windows'
+        shell: python
+        run: |
+          import os, pathlib, subprocess, tempfile, threading
+          from nodeb.client import make_client_server
+
+          chrome = pathlib.Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe"
+          with tempfile.TemporaryDirectory() as home, make_client_server(home, port=0) as server:
+              threading.Thread(target=server.serve_forever, daemon=True).start()
+              subprocess.run([chrome, "--headless", "--disable-gpu", "--no-first-run",
+                              f"--user-data-dir={home}/profile", "--window-size=1366,768",
+                              "--virtual-time-budget=3000", "--screenshot=first-run.png",
+                              f"http://127.0.0.1:{server.server_port}/"], check=True, timeout=60)
+              server.shutdown()
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: windows-first-run
+          path: first-run.png
+          if-no-files-found: error
   regtest:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

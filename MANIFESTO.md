@@ -67,7 +67,9 @@ marketplace composes.
 
 node.b uses the same `identity.dat` cassette as ceti-node — one
 key, one node id, one fingerprint, across every CETI chamber. The
-identity key signs. It never spends. Payment keys are separate,
+main identity keeps track of her Bitcoin wallet — balances,
+escrow, earnings, jobs, trust under one node id. The identity
+key signs. It never spends. Payment keys are separate,
 capped, and gated: above the owner's cap, a human approves.
 Publish, spend, destructive — always the owner's tap.
 

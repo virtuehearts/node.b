@@ -1,6 +1,6 @@
 # node.b on Windows — laptop test client
 
-**node.b** (node dot b) v0.1.1 — by darknet.ca Labs.
+**node.b** (node dot b) v0.1.2 — by darknet.ca Labs.
 By **Jero, High Commander**. Part of the CETI family of experiments.
 Compatible with ceti-node `identity.dat`.
 
@@ -8,7 +8,7 @@ Compatible with ceti-node `identity.dat`.
 
 ## Quick start (double-click)
 
-1. Unzip `node.b-windows-v0.1.1.zip` anywhere (Desktop is fine).
+1. Unzip `node.b-windows-v0.1.2.zip` anywhere (Desktop is fine).
    Or clone: `git clone https://github.com/virtuehearts/node.b.git`
 2. Open the `windows` folder and double-click **`Start node.b.cmd`**.
 3. Your browser opens `http://127.0.0.1:8742/` — that's the client.
@@ -51,6 +51,10 @@ wallet file) and `policy.json` (your owner caps).
 
 ## What you can test in the client
 
+- The GUI in ceti-node's front-end language: JOBS / BOARD /
+  TRUST / SYSTEM tabs, identity/wallet/jobs/peers rail,
+  negotiation thread with signed-envelope codeboxes, trust bars,
+  ledger + system rail. No theme picker, zero external requests.
 - Node identity: node_id, fingerprint, identity.dat path.
 - Wallet: fund **SIMULATED** sats (fictional, labelled everywhere).
 - **Run two-node demo** — one click: post, bid 4500, counters to
@@ -80,9 +84,11 @@ Also in `windows\`: **`Run demo.cmd`** and **`Run tests.cmd`**
 
 - **SIM sats are fictional.** The client settles on the SIMULATED
   rail only.
-- The separate Linux harness verified Lightning settlement and
-  cancellation on local regtest. See the main README for receipts.
-  Public testnet settlement remains unproven.
+- **Public testnet Lightning settlement is unproven.** Live
+  regtest hold-invoice escrow is proven (Astra PR #1: settled
+  3,500 sats, refunded 1,000, CI green Ubuntu + Windows); this
+  client itself settles SIM only. Regtest is not testnet; label
+  what settles.
 - **No mainnet path exists**, by design. Real money waits for
   Jero's word + a security pass.
 - Board sync is pull-based gossip, not full P2P. OP_RETURN anchor

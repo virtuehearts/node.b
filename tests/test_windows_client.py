@@ -129,6 +129,43 @@ class TestClient(ClientCase):
         self.assertIn("3500", out["transcript"])
         self.assertIn("SIMULATED", out["transcript"])
 
+    def test_gui_structure_tabs_no_external_requests(self):
+        code, page = self.call("/")
+        self.assertEqual(code, 200)
+        for s in ("#0b0d10", "#17cfff", "regula_core: OK",
+                  "block ledger: OK", "CETI FAMILY", "gadget",
+                  'data-tab="jobs"', 'data-tab="board"',
+                  'data-tab="trust"', 'data-tab="system"',
+                  'id="view-jobs"', 'id="view-board"',
+                  'id="view-trust"', 'id="view-system"',
+                  "No peers seen yet", "SIMULATED", 'm+"\\n"'):
+            self.assertIn(s, page)
+        for bad in ("fonts.googleapis", "cdn.", 'src="http',
+                    "href=\"http", "@import", "theme"):
+            self.assertNotIn(bad, page.lower() if bad == "theme"
+                             else page)
+
+    def test_status_peers_ledger_and_job_envelopes_real(self):
+        self.call("/api/identity/create", {})
+        code, st = self.call("/api/status")
+        self.assertEqual(st["peers"], [])  # honest empty, no fake peers
+        self.assertEqual(st["ledger"], [])
+        self.assertEqual(st["escrow_held_sats"], 0)
+        self.call("/api/wallet/fund-sim", {"sats": 50000})
+        code, out = self.call("/api/jobs/post",
+                              {"title": "T", "spec": "S",
+                               "job_type": "research",
+                               "budget_min": 1000, "budget_max": 5000,
+                               "deadline_hours": 24})
+        code, board = self.call("/api/jobs")
+        envs = board["jobs"][0]["envelopes"]
+        self.assertEqual([e["type"] for e in envs], ["JOB_POST"])
+        self.assertEqual(envs[0]["payload"]["title"], "T")
+        code, st = self.call("/api/status")
+        self.assertEqual([e["type"] for e in st["ledger"]],
+                         ["JOB_POST"])
+        self.assertEqual(st["board_envelopes"], 1)
+
 
 class TestWindowsPackaging(unittest.TestCase):
     def test_cmd_files_crlf_and_launcher_shape(self):
@@ -170,11 +207,12 @@ class TestWindowsPackaging(unittest.TestCase):
             self.assertEqual(len(r["sha256"]), 64)
 
     def test_version_consistent(self):
-        self.assertEqual(__version__, "0.1.1")
+        self.assertEqual(__version__, "0.1.2")
         for rel in ("README.md", "windows/README-WINDOWS.md"):
-            self.assertIn("0.1.1", (ROOT / rel).read_text(), rel)
+            self.assertIn("0.1.2", (ROOT / rel).read_text(), rel)
         for p in (ROOT / "nodeb").glob("*.py"):
             self.assertNotIn('"0.1.0"', p.read_text(), str(p))
+            self.assertNotIn('"0.1.1"', p.read_text(), str(p))
 
 
 if __name__ == "__main__":

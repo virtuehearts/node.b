@@ -17,9 +17,10 @@ factor from completed, paid jobs.
 
 Design: [SPEC.md](SPEC.md). Helper rules: [AGENTS.md](AGENTS.md).
 
-## Status — honest version (v0.1.1, 2026-12-28)
+## Status — honest version (v0.1.2, 2026-12-28)
 
-**Proven by tests/demo in this repo (40 tests, stdlib-only Python):**
+**Proven by tests/demo in this repo (42 tests — 40 after Astra
+PR #1 merged, +2 GUI tests in v0.1.2; stdlib-only Python):**
 
 - CETI identity: raw 32-byte `identity.dat` (0600), `hub…` node id,
   `HUB-…` fingerprint, secp256k1 RFC 6979 signing — same format as
@@ -45,23 +46,34 @@ Design: [SPEC.md](SPEC.md). Helper rules: [AGENTS.md](AGENTS.md).
   identity age, anchor depth, bonded balance.
 - Merkle batch computation + inclusion proofs (the batch that
   would be OP_RETURN-anchored on chain).
-- Lightning hold-invoice adapter against LND REST
-  (`AddHoldInvoice` / pay / `SettleInvoice` / `CancelInvoice`),
-  proven against a **mock LND server** in tests, macaroon auth
-  checked, mainnet refused in code.
+- Lightning hold-invoice escrow against LND REST
+  (`AddHoldInvoice` / pay / `SettleInvoice` / `CancelInvoice`):
+  **live regtest proven** (Astra PR #1: Bitcoin Core + 2× LND,
+  settled 3,500 sats, cancelled/refunded 1,000 sats, CI green on
+  Ubuntu + Windows), macaroon auth checked, mainnet refused in
+  code. Public testnet settlement is still unproven.
 - CLI, localhost HTTP/JSON API, MCP-over-stdio tools, capability
   cards, board gossip/sync, persistence.
-- Windows test client (v0.1.1): double-click `windows/Start node.b.cmd`
-  opens a localhost browser UI (identity create/import ceti-node
-  `identity.dat` without overwrite, SIM wallet, jobs board with
+- Windows client (v0.1.2): double-click `windows/Start node.b.cmd`
+  opens a localhost browser GUI in the ceti-node front-end language
+  (slate/cyan/phosphor, monospace, titlebar gadgets,
+  JOBS/BOARD/TRUST/SYSTEM tabs, identity/wallet/jobs/peers rail,
+  negotiation-thread bubbles with signed-envelope codeboxes, trust
+  bars + ledger/system rail, CETI family footer; no theme picker,
+  zero external requests). Identity create/import ceti-node
+  `identity.dat` without overwrite, SIM wallet, board with
   bid/counter/accept/fund/deliver/release/rate, peer sync, trust
-  components, one-click two-node demo). Smoke-tested on Linux with
-  the identical code + CRLF/zip checks; the Windows double-click
-  itself is proven by the laptop run, not claimed here.
+  components, one-click two-node demo — all wired to real state,
+  honest empty states. Smoke-tested on Linux with the identical
+  code + CRLF/zip checks; the Windows double-click itself is
+  proven by the laptop run, not claimed here.
 
 **NOT proven / deferred — do not claim otherwise:**
 
-- Public signet/testnet settlement and unattended recovery remain unproven.
+- **Public testnet Lightning settlement is unproven.** Live
+  regtest escrow settled and refunded (Astra PR #1, above);
+  regtest is not testnet. Next real run is public testnet +
+  Merkle anchor broadcast; label whichever network settles.
 - No mainnet path exists in v0, by design. Real money waits for
   Jero's word + a security pass.
 - OP_RETURN anchor broadcast is deferred; only the Merkle math is
@@ -138,38 +150,64 @@ dispute|release-sim|refund-sim|rate`.
 MCP tools: `nodeb_jobs_list`, `nodeb_job_post`, `nodeb_bid`,
 `nodeb_trust`, `nodeb_wallet`.
 
-## Lightning regtest proof
+## Lightning testnet / regtest escrow
 
-Run from the root of a clean checkout on Linux x86-64 with Bash,
-Python 3.10+, curl, tar and sha256sum. No pre-existing wallets or
-credentials are required.
+The adapter talks to LND's REST API. You need two LND nodes
+(buyer + worker) with a channel between them, on **regtest**
+(fastest, fully local) or **testnet**. Never mainnet in v0 —
+the code refuses it.
+
+Regtest sketch (bitcoind + 2× lnd):
 
 ```sh
-python3 -m unittest discover -s tests -v
-bash tools/regtest/check.sh
+bitcoind -regtest -daemon -rpcuser=u -rpcpassword=p \
+  -zmqpubrawblock=tcp://127.0.0.1:28332 \
+  -zmqpubrawtx=tcp://127.0.0.1:28333 -txindex
+bitcoin-cli -regtest -rpcuser=u -rpcpassword=p createwallet miner
+bitcoin-cli -regtest -rpcuser=u -rpcpassword=p -generate 101
+
+lnd --bitcoin.active --bitcoin.regtest --bitcoin.node=bitcoind \
+  --bitcoind.rpcuser=u --bitcoind.rpcpass=p \
+  --lnddir=./lnd-worker --listen=127.0.0.1:9735 \
+  --restlisten=127.0.0.1:8081 --noseedbackup
+lnd --bitcoin.active --bitcoin.regtest --bitcoin.node=bitcoind \
+  --bitcoind.rpcuser=u --bitcoind.rpcpass=p \
+  --lnddir=./lnd-buyer --listen=127.0.0.1:9736 \
+  --restlisten=127.0.0.1:8082 --noseedbackup
+# fund buyer, open a channel buyer->worker, mine 6 blocks, then:
 ```
 
-The script downloads and checks pinned [Bitcoin Core 28.1](https://github.com/bitcoin-core/guix.sigs/blob/main/28.1/0xb10c/all.SHA256SUMS)
-and [LND 0.19.3-beta](https://github.com/lightningnetwork/lnd/releases/tag/v0.19.3-beta)
-archives. It creates a private regtest chain, two LND wallets, a direct
-channel and two ephemeral CETI identities. It removes the temporary
-directories on normal exit. The wallet setup is disposable and unsuitable
-for persistent funds.
+Point node.b at them via environment (secrets never in code):
 
-[GitHub Actions regtest run](https://github.com/virtuehearts/node.b/actions/runs/52383943558/job/162031261163)
-confirmed two signed jobs on real local daemons using valueless regtest sats.
+```sh
+export NODEB_LND_URL=https://127.0.0.1:8081
+export NODEB_LND_NETWORK=regtest        # or testnet / signet
+export NODEB_LND_MACAROON_PATH=./lnd-worker/data/chain/bitcoin/regtest/admin.macaroon
+export NODEB_LND_TLS_CERT=./lnd-worker/tls.cert
+```
 
-- 3,500 sats settled after delivery and buyer acceptance. Payment hash
-  `cab5f5a8990affe20206fc3221a83dbb477cba6ed955fa2d56159b87373d036b`.
-- 1,000 sats canceled after dispute. Payment hash
-  `88ef4ce334c8e0ab2544bb3368b2bb6828a2fde047b0525e200f030af2216647`.
+In Python:
 
-Each run generates fresh hashes. The buyer's synchronous payment call
-runs concurrently while the worker checks for an ACCEPTED invoice.
-The harness records RELEASE only after the payer returns the matching
-preimage and the receiver reports SETTLED. REFUND requires a failed
-payer record and a CANCELED invoice. This is an integration harness.
-The CLI demo and Windows client still use SIMULATED sats.
+```python
+from nodeb.escrow import new_preimage
+from nodeb.lightning import LndRestClient, LightningHoldEscrow
+
+worker = LndRestClient.from_env("NODEB_LND")
+buyer = LndRestClient("https://127.0.0.1:8082", "regtest",
+                      macaroon_path=".../admin.macaroon",
+                      tls_cert_path=".../tls.cert")
+escrow = LightningHoldEscrow(worker, buyer)
+preimage, payment_hash = new_preimage()      # buyer keeps preimage secret
+hold = escrow.create_hold(3500, payment_hash)  # worker creates hold invoice
+escrow.fund(hold["payment_request"])           # buyer pays; funds lock
+# ... worker delivers, buyer accepts, buyer reveals preimage ...
+proof = escrow.settle(preimage)                # worker paid; proof for RELEASE
+# dispute/timeout instead: escrow.cancel(payment_hash)  # buyer refunded
+```
+
+For testnet, swap `--bitcoin.testnet`, fund from a testnet faucet,
+and set `NODEB_LND_NETWORK=testnet`. Report whichever network
+actually settled — regtest is not testnet.
 
 ## Security notes
 
@@ -198,9 +236,9 @@ nodeb/node.py       node + persistence
 nodeb/server.py     localhost HTTP/JSON API
 nodeb/mcp.py        MCP over stdio
 nodeb/cli.py        nodeb CLI
-nodeb/client.py     localhost web test client (Windows double-click)
+nodeb/client.py     localhost GUI shell, ceti-node skin (Windows)
 windows/            Start node.b.cmd, Run demo/tests.cmd, README-WINDOWS
 tools/              build_windows_zip.py (dist zip, sha256)
 demo.py             two-node end-to-end demo (SIMULATED)
-tests/              40 unittest tests incl. mock-LND + client proof
+tests/              42 unittest tests incl. regtest harness + GUI
 ```

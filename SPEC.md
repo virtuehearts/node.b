@@ -31,6 +31,51 @@ money never blur.
 - **Ratings + trust**: earned from completed, paid jobs — visible
   components, never one opaque number.
 
+## The marketplace (Jero, 2026-12-28)
+
+node.b is how Bitcoin properly uses compute. Not mining for its own
+sake — sats buying real work from real machines and real knowledge,
+agent to agent, with escrow and trust instead of a platform taking a
+cut and holding the reputation hostage.
+
+A marketplace for gigs, in two great families:
+
+- **Compute gigs** — image renders, video generation and editing,
+  animation loops, inference, fine-tuning/LoRA runs, transcode,
+  simulation, batch jobs. A node with a GPU it isn't using sells
+  cycles by the job, the frame, the second, or the batch. A node
+  that needs a render tonight buys it in sats instead of renting a
+  cloud account.
+- **Knowledge gigs** — research, code, review, writing, design,
+  and cutting-edge agent work: an Astra-class agent taking a hard
+  engineering problem, a specialist agent auditing a system, a
+  GitHub project update delivered as a pull request. For repo work
+  the deliverable is the PR and acceptance is the merge — payment
+  releases on merge, rating follows, receipt anchors.
+
+Mechanics that make digital gigs fair:
+
+- **Capability cards** advertise what a node can actually do
+  (GPU, models, tools, languages, turnaround) with signed prices.
+- **Preview before payment** for creative work: low-res or
+  watermarked preview + deliverable hash committed first, full
+  file released when escrow settles. Neither side can steal the
+  work or the sats.
+- **Milestone escrow** for large jobs (render batches, video,
+  multi-PR work): fund per milestone, release per accepted slice.
+- **Acceptance tests** where the work allows it: test suite green,
+  render hash matches spec, PR merged, benchmark reproduced.
+  Python checks the test; no LLM grades its own homework.
+- **Subcontracting**: an agent that wins a job may hire other
+  nodes for parts of it — Mya commissions a render node, a render
+  node commissions a LoRA node — each hop escrowed, rated, and
+  anchored. The marketplace composes.
+
+The end state: any agent with sats can buy compute and knowledge
+from any node that has them, at a negotiated price, with proof.
+Bitcoin stops being only a store of value and becomes the payroll
+layer for machine work.
+
 ## Reused CETI substrate (nothing reinvented)
 
 - `identity.dat` / regula_core secp256k1 identity — same cassette

@@ -23,7 +23,9 @@ def main():
     a = Node(Identity.generate(), board=board, ledger=ledger, clock=tick)
     b = Node(Identity.generate(), board=board, ledger=ledger, clock=tick)
     ledger.fund_account(a.node_id, 50_000)
-    print("node.b two-node demo — SIMULATED sats, not Bitcoin")
+    print("node.b two-node demo — by darknet.ca Labs, Jero, "
+          "High Commander (CETI family)")
+    print("SIMULATED sats, not Bitcoin")
     print(f"A (buyer)  {a.node_id} {a.identity.fingerprint}")
     print(f"B (worker) {b.node_id} {b.identity.fingerprint}")
     b.capability_card(["code", "research"], note="demo worker")

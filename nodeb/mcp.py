@@ -3,6 +3,8 @@ can use node.b natively as tools."""
 import json
 import sys
 
+from . import __version__
+
 TOOLS = [
     {"name": "nodeb_jobs_list", "description": "List jobs on the board",
      "inputSchema": {"type": "object", "properties": {}}},
@@ -33,7 +35,7 @@ def handle(node, req):
     if method == "initialize":
         result = {"protocolVersion": "2024-11-05",
                   "capabilities": {"tools": {}},
-                  "serverInfo": {"name": "node.b", "version": "0.1.0"}}
+                  "serverInfo": {"name": "node.b", "version": __version__}}
     elif method == "tools/list":
         result = {"tools": TOOLS}
     elif method == "tools/call":

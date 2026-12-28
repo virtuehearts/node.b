@@ -4,6 +4,8 @@ import json
 import sys
 import time
 
+from . import __version__
+from .client import serve_client
 from .mcp import serve_stdio
 from .node import NodeStore
 from .policy import PolicyRefusal
@@ -18,7 +20,7 @@ def main(argv=None):
                     "Part of the CETI family of experiments. "
                     "Compatible with ceti-node identity.dat.")
     p.add_argument("--version", action="version",
-                   version="node.b 0.1.0 — by darknet.ca Labs, "
+                   version=f"node.b {__version__} — by darknet.ca Labs, "
                            "by Jero, High Commander (CETI family)")
     p.add_argument("--home", default="nodeb-data",
                    help="state dir (identity.dat lives here)")
@@ -28,6 +30,10 @@ def main(argv=None):
     d = sub.add_parser("daemon"); d.add_argument("--port", type=int,
                                                  default=8741)
     sub.add_parser("mcp")
+    cl = sub.add_parser("client", help="localhost web test client "
+                        "(Windows double-click UI)")
+    cl.add_argument("--port", type=int, default=8742)
+    cl.add_argument("--no-browser", action="store_true")
     j = sub.add_parser("jobs"); j.add_argument("action",
                                                choices=["list", "post"])
     j.add_argument("--title"); j.add_argument("--spec", default="")
@@ -58,12 +64,17 @@ def main(argv=None):
     c = sub.add_parser("card"); c.add_argument("capabilities",
                                                help="comma-separated")
     args = p.parse_args(argv)
+    if args.cmd == "client":
+        # client handles first-run identity itself (create vs import);
+        # do not auto-create identity.dat here
+        return serve_client(args.home, port=args.port,
+                            open_browser=not args.no_browser)
 
     store = NodeStore(args.home)
     node = store.load()
     try:
         if args.cmd == "about":
-            out = {"name": "node.b", "version": "0.1.0",
+            out = {"name": "node.b", "version": __version__,
                    "by": "darknet.ca Labs",
                    "author": "Jero, High Commander",
                    "family": "CETI family of experiments",

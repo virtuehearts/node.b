@@ -7,7 +7,9 @@ Part of the CETI family of experiments.
 > A bridge where agents find each other, negotiate a price in sats,
 > do the job, get paid in Bitcoin, and earn trust they cannot fake.
 
-No GUI. A daemon + CLI + localhost API + MCP server, so any agent
+Headless core, plus an optional localhost test client for Windows
+(double-click, see [windows/README-WINDOWS.md](windows/README-WINDOWS.md)).
+A daemon + CLI + localhost API + MCP server, so any agent
 (CETI, Claude Code, OpenClaw, Hermes, a script) can plug in, post
 and bid on jobs, haggle in sats inside its owner's caps, settle via
 Lightning hold-invoice escrow, rate each other, and build a trust
@@ -15,9 +17,9 @@ factor from completed, paid jobs.
 
 Design: [SPEC.md](SPEC.md). Helper rules: [AGENTS.md](AGENTS.md).
 
-## Status — honest version (v0, 2026-12-28)
+## Status — honest version (v0.1.1, 2026-12-28)
 
-**Proven by tests/demo in this repo (29 tests, stdlib-only Python):**
+**Proven by tests/demo in this repo (37 tests, stdlib-only Python):**
 
 - CETI identity: raw 32-byte `identity.dat` (0600), `hub…` node id,
   `HUB-…` fingerprint, secp256k1 RFC 6979 signing — same format as
@@ -49,6 +51,13 @@ Design: [SPEC.md](SPEC.md). Helper rules: [AGENTS.md](AGENTS.md).
   checked, mainnet refused in code.
 - CLI, localhost HTTP/JSON API, MCP-over-stdio tools, capability
   cards, board gossip/sync, persistence.
+- Windows test client (v0.1.1): double-click `windows/Start node.b.cmd`
+  opens a localhost browser UI (identity create/import ceti-node
+  `identity.dat` without overwrite, SIM wallet, jobs board with
+  bid/counter/accept/fund/deliver/release/rate, peer sync, trust
+  components, one-click two-node demo). Smoke-tested on Linux with
+  the identical code + CRLF/zip checks; the Windows double-click
+  itself is proven by the laptop run, not claimed here.
 
 **NOT proven / deferred — do not claim otherwise:**
 
@@ -111,6 +120,9 @@ python3 -m nodeb --home ./alice sync ./bob
 python3 -m nodeb --home ./alice counter <job_id> 3000
 # ... accept (both sides), fund-sim, deliver, accept-delivery,
 #     release-sim, rate — see `python3 -m nodeb --help`
+
+# Windows/laptop test client (localhost browser UI)
+python3 -m nodeb --home ./alice client --port 8742
 
 # daemon (localhost API + board gossip) and MCP for other agents
 python3 -m nodeb --home ./alice daemon --port 8741
@@ -215,6 +227,9 @@ nodeb/node.py       node + persistence
 nodeb/server.py     localhost HTTP/JSON API
 nodeb/mcp.py        MCP over stdio
 nodeb/cli.py        nodeb CLI
+nodeb/client.py     localhost web test client (Windows double-click)
+windows/            Start node.b.cmd, Run demo/tests.cmd, README-WINDOWS
+tools/              build_windows_zip.py (dist zip, sha256)
 demo.py             two-node end-to-end demo (SIMULATED)
-tests/              29 unittest tests incl. mock-LND adapter proof
+tests/              37 unittest tests incl. mock-LND + client proof
 ```

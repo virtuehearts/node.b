@@ -4,6 +4,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
+from . import __version__
 from .envelope import EnvelopeError
 from .policy import PolicyRefusal
 
@@ -37,6 +38,7 @@ def make_server(node, store=None, host="127.0.0.1", port=0):
             try:
                 if path in ("/", "/health"):
                     self._send(200, {"ok": True, "name": "node.b",
+                                     "version": __version__,
                                      "by": "darknet.ca Labs",
                                      "author": "Jero, High Commander",
                                      "family": "CETI family of "

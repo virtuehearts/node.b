@@ -46,3 +46,9 @@ it with Jero under these rules:
   say why in the PR.
 - Keep `SPEC.md` and `README.md` honest as the code changes:
   what is proven, what is mock/sim, what is deferred.
+
+- **Windows client stays a thin shell.** `nodeb/client.py` + `windows/`
+  reuse core modules; never fork protocol logic into the UI. `.cmd`
+  files keep CRLF line endings, launchers never overwrite an existing
+  `identity.dat`, client binds localhost only, and Windows is only
+  called proven after a real Windows run (Linux smoke is labelled).

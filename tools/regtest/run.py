@@ -86,6 +86,14 @@ def start_lnd(stack, directory, addresses, backend):
     return wait(directory.name + " LND sync", ready)
 
 
+def route_ready(buyer, pubkey):
+    try:
+        routes = buyer._call("GET", f"/v1/graph/routes/{pubkey}/3500")
+    except LightningError:
+        return False
+    return bool(routes.get("routes"))
+
+
 def setup(stack, root):
     rpc, blocks, tx, *listeners = ports(9)
     port = rpc.split(":")[1]
@@ -133,6 +141,8 @@ def setup(stack, root):
     for client in (buyer, worker):
         wait("active channel", lambda: any(c["active"] for c in
              client._call("GET", "/v1/channels").get("channels", [])))
+    # The link may be active before the router has its first channel update.
+    wait("outgoing route", lambda: route_ready(buyer, pubkey))
     print("regtest channel active", flush=True)
     return LightningHoldEscrow(worker, buyer)
 
@@ -171,7 +181,9 @@ def run_job(buyer, worker, escrow, amount, cancel):
         payment = pool.submit(escrow.buyer.pay_invoice, invoice, fee_limit_sats=0)
         try:
             wait("held HTLC", lambda: payment.done() or invoice_state() == "ACCEPTED", 25)
-            require(not payment.done(), "payment finished before hold")
+            if payment.done():
+                payment.result()
+                raise RuntimeError("payment finished before hold")
             worker.receive(buyer.fund_escrow_lightning(job, escrow, hold))
             if cancel:
                 worker.receive(buyer.dispute(job, "regtest cancellation"))

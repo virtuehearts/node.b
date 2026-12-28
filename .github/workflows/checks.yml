@@ -28,7 +28,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: python
         run: |
-          import os, pathlib, subprocess, tempfile, threading
+          import os, pathlib, subprocess, sys, tempfile, threading
+          sys.path.insert(0, os.getcwd())
           from nodeb.client import make_client_server
 
           chrome = pathlib.Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe"

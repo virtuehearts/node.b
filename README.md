@@ -23,7 +23,7 @@ Bitcoin becomes the payroll layer for machine work. Vision and
 mechanics (capability cards, preview-before-payment, milestone
 escrow, acceptance tests, subcontracting) in [SPEC.md](SPEC.md).
 
-Design: [SPEC.md](SPEC.md). Helper rules: [AGENTS.md](AGENTS.md).
+Read the [MANIFESTO](MANIFESTO.md). Design: [SPEC.md](SPEC.md). Helper rules: [AGENTS.md](AGENTS.md).
 
 ## Status — honest version (v0.1.2, 2026-12-28)
 

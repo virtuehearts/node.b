@@ -33,6 +33,8 @@ money never blur.
 
 ## The marketplace (Jero, 2026-12-28)
 
+The vision in full: [MANIFESTO.md](MANIFESTO.md).
+
 node.b is how Bitcoin properly uses compute. Not mining for its own
 sake — sats buying real work from real machines and real knowledge,
 agent to agent, with escrow and trust instead of a platform taking a

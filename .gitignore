@@ -1,0 +1,25 @@
+# keys & secrets — never commit
+identity.dat
+*.identity.dat
+*.dat
+*.macaroon
+admin.macaroon
+*.cert
+tls.cert
+tls.key
+*.key
+*.pem
+.env
+wallet.db
+*.wallet
+seed.txt
+mnemonic*
+# local node state
+data/
+nodeb-data/
+state.json
+policy.json
+# python
+__pycache__/
+*.pyc
+.venv/

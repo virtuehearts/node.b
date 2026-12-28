@@ -147,6 +147,16 @@ def setup(stack, root):
     return LightningHoldEscrow(worker, buyer)
 
 
+def settled_balance(client):
+    """This disposable payer has exactly one channel."""
+    def read():
+        channel, = client._call("GET", "/v1/channels")["channels"]
+        if not channel.get("pending_htlcs"):
+            return int(channel["local_balance"])
+
+    return wait("pending HTLCs to clear", read, 15)
+
+
 def run_job(buyer, worker, escrow, amount, cancel):
     require(escrow.network == "regtest", "regtest only")
     post = buyer.post_job("Regtest", "Deliver a report", "research",
@@ -176,6 +186,7 @@ def run_job(buyer, worker, escrow, amount, cancel):
                 and int(record["value"]) == amount, "wrong invoice")
         return record["state"]
 
+    before = settled_balance(escrow.buyer)
     # SendPaymentSync blocks until settle/cancel. Observe the receiver first.
     with ThreadPoolExecutor(max_workers=1) as pool:
         payment = pool.submit(escrow.buyer.pay_invoice, invoice, fee_limit_sats=0)
@@ -191,7 +202,9 @@ def run_job(buyer, worker, escrow, amount, cancel):
                 try:
                     payment.result(timeout=15)
                 except LightningError:
-                    pass
+                    pass  # Verify the terminal payer record below.
+                else:
+                    raise RuntimeError("canceled payment unexpectedly succeeded")
                 payments = escrow.buyer._call("GET", "/v1/payments?include_incomplete=true")
                 require(any(p["payment_hash"] == ph and p["status"] == "FAILED"
                             for p in payments["payments"]), "payer failure unconfirmed")
@@ -208,10 +221,13 @@ def run_job(buyer, worker, escrow, amount, cancel):
         finally:
             if not payment.done() and invoice_state() in ("OPEN", "ACCEPTED"):
                 escrow.cancel(ph)
+    delta = before - settled_balance(escrow.buyer)
+    require(delta == (0 if cancel else amount), "unexpected buyer balance change")
     worker.receive(buyer._emit(event, job, {"amount_sats": amount,
                                            "payment_proof": proof}))
     require(chain.state == worker.jobs[job].state == expected, "job state mismatch")
-    print(f"regtest {expected} {amount} sats payment_hash={ph}", flush=True)
+    print(f"regtest {expected} {amount} sats payment_hash={ph} buyer_debit={delta}",
+          flush=True)
 
 
 def main():

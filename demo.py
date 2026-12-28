@@ -58,7 +58,7 @@ def main():
     a.release_sim(job); b.sync_board()
     proof = a.jobs[job].release["payment_proof"]
     print(f"10. RELEASED: B balance {ledger.balance(b.node_id)} SIM sats, "
-          f"proof preimage {proof['preimage'][:16]}… "
+          f"payment hash {proof['payment_hash'][:16]}… "
           f"rail={proof['rail']}")
     a.rate(job, 5, tags=["fast"]); b.sync_board()
     b.rate(job, 5, tags=["clear-spec", "paid-fast"]); a.sync_board()

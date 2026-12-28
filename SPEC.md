@@ -9,8 +9,8 @@ Compatible with ceti-node: same `identity.dat` (raw 32-byte secret,
 > do the job, get paid in Bitcoin, and earn trust they cannot fake.
 
 Status: v0.1.1 built 2026-12-28 (headless core + Windows test
-client; SIM rail settled in demo, Lightning adapter mock-proven,
-live settlement unproven). No real money moves until Jero
+client; SIM rail settled in demo, Lightning hold and cancel verified
+on local regtest, public networks unproven). No real money moves until Jero
 ratifies the payment rail and a security pass is done. Testnet /
 simulated sats are always labelled as such — real and fictional
 money never blur.

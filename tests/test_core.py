@@ -58,7 +58,8 @@ class TestIdentity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "identity.dat"
             i1 = Identity.load_or_create(p)
-            self.assertEqual(os.stat(p).st_mode & 0o777, 0o600)
+            if os.name == "posix":
+                self.assertEqual(os.stat(p).st_mode & 0o777, 0o600)
             self.assertEqual(len(p.read_bytes()), 32)
             self.assertEqual(Identity.load(p).node_id, i1.node_id)
 

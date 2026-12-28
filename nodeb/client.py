@@ -7,7 +7,7 @@ protocol logic lives in nodeb.node/board/protocol; nothing is forked.
 
 Localhost only. POSTs require a per-session token embedded in the
 page, so random websites cannot drive your node via CSRF. SIM sats
-are labelled SIMULATED everywhere; live Lightning is unproven and
+are labelled SIMULATED everywhere; the separate harness uses regtest and
 there is no mainnet path.
 """
 import base64
@@ -32,8 +32,8 @@ BRANDING = {"name": "node.b", "version": __version__,
             "family": "CETI family of experiments",
             "identity": "ceti-node compatible identity.dat",
             "rail": "SIMULATED sats — not Bitcoin",
-            "lightning": "hold-invoice adapter mock-proven only; "
-                         "live settlement unproven; no mainnet"}
+            "lightning": "separate regtest harness verified; "
+                         "client uses SIMULATED sats; no mainnet"}
 
 
 class ClientApp:
@@ -202,8 +202,7 @@ table{border-collapse:collapse}td,th{padding:4px 14px 4px 0;text-align:left}
 <header><h1>node<span>.b</span></h1>
 <div class="sub">by darknet.ca Labs · Jero, High Commander ·
 CETI family of experiments · v__VERSION__</div>
-<div class="sim">SIMULATED sats — not Bitcoin · live Lightning
-unproven · no mainnet</div></header>
+<div class="sim">SIMULATED sats — not Bitcoin · Lightning regtest verified separately · no mainnet</div></header>
 <main>
 <section id="identity"><h2>Your node identity</h2><div id="ident">Loading…</div>
 <div id="setup" hidden>

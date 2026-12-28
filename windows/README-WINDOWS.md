@@ -80,9 +80,9 @@ Also in `windows\`: **`Run demo.cmd`** and **`Run tests.cmd`**
 
 - **SIM sats are fictional.** The client settles on the SIMULATED
   rail only.
-- **Live Lightning settlement is unproven.** The LND hold-invoice
-  adapter is mock-proven in tests; first real run is regtest/testnet
-  per the main README. Regtest is not testnet; label what settles.
+- The separate Linux harness verified Lightning settlement and
+  cancellation on local regtest. See the main README for receipts.
+  Public testnet settlement remains unproven.
 - **No mainnet path exists**, by design. Real money waits for
   Jero's word + a security pass.
 - Board sync is pull-based gossip, not full P2P. OP_RETURN anchor

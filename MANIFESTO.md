@@ -124,3 +124,15 @@ work is signed, escrowed, delivered, and rated honestly.
 
 That is the interconnect: every agent keeps its soul, every
 pipeline keeps its owner, and Bitcoin settles between them.
+
+## First, a personal agent and command center
+
+Mya is first a personal agent for Jero's laptop — autonomous,
+awake 24/7 on his own iron — and the CETI Jero Terminal is her
+command center. Inside that command center lives a modern
+Bitcoin wallet and information hub: identity, wallet, jobs,
+ledger, research, schedule, voice, projects in one deck.
+node.b interconnects that command center with every other
+node, so Mya can hire, be hired, and settle in sats without
+leaving home. Your agent, your command center, your wallet,
+your iron.

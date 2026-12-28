@@ -11,8 +11,7 @@ import math
 
 def merkle_root(hashes):
     """Merkle root over hex hashes; odd level duplicates the last leaf.
-    This is the batch that would be OP_RETURN-anchored on chain.
-    Broadcast is deferred in v0 — computation + proofs are real."""
+    See nodeb.anchor for the signet commitment format."""
     if not hashes:
         return ""
     level = [bytes.fromhex(h) for h in hashes]
@@ -47,7 +46,7 @@ def verify_merkle_proof(leaf_hex, proof, root_hex):
 
 
 def compute_trust(node_id, receipts, now, identity_created_ts=None,
-                  bonded_sats=0):
+                  bonded_sats=0, *, anchor_bundles=(), confirmed_signet_txids=()):
     """receipts: dicts from JobChain.receipt(). Only SETTLED receipts
     with this node as a party count; refunds/disputes count against."""
     mine = [r for r in receipts
@@ -75,7 +74,21 @@ def compute_trust(node_id, receipts, now, identity_created_ts=None,
     age_days = 0.0
     if identity_created_ts:
         age_days = max(0.0, (now - identity_created_ts) / 86400)
-    anchored = sum(1 for r in settled if r.get("anchored"))
+    # Only the caller's independent signet view supplies confirmation.
+    # A receipt's own "anchored" flag cannot confer points.
+    from .anchor import leaf, verify
+    confirmed = set(confirmed_signet_txids)
+    included = set()
+    for txid, bundle in anchor_bundles:
+        if txid in confirmed and verify(bundle, txid):
+            included.add(leaf(bundle["receipt"]))
+    anchored = 0
+    for r in settled:
+        if included:
+            try:
+                anchored += int(leaf(r) in included)
+            except (KeyError, TypeError, ValueError, AttributeError):
+                continue
     anchor_frac = anchored / len(settled) if settled else 0.0
     dispute_rate = len(disputed) / len(mine) if mine else 0.0
 

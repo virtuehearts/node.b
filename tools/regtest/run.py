@@ -144,7 +144,7 @@ def setup(stack, root):
     # The link may be active before the router has its first channel update.
     wait("outgoing route", lambda: route_ready(buyer, pubkey))
     print("regtest channel active", flush=True)
-    return LightningHoldEscrow(worker, buyer)
+    return LightningHoldEscrow(worker, buyer), bitcoin, mine
 
 
 def settled_balance(client):
@@ -159,7 +159,13 @@ def settled_balance(client):
 
 def run_job(buyer, worker, escrow, amount, cancel):
     require(escrow.network == "regtest", "regtest only")
-    post = buyer.post_job("Regtest", "Deliver a report", "research",
+    return _run_job(buyer, worker, escrow, amount, cancel)
+
+
+def _run_job(buyer, worker, escrow, amount, cancel):
+    """Shared signed flow after the harness has checked the network."""
+    require(escrow.network in ("regtest", "signet"), "unsupported network")
+    post = buyer.post_job(escrow.network, "Deliver a report", "research",
                           100, 5000, int(time.time()) + 600)
     job = post["job_id"]
     worker.receive(post)
@@ -197,7 +203,7 @@ def run_job(buyer, worker, escrow, amount, cancel):
                 raise RuntimeError("payment finished before hold")
             worker.receive(buyer.fund_escrow_lightning(job, escrow, hold))
             if cancel:
-                worker.receive(buyer.dispute(job, "regtest cancellation"))
+                worker.receive(buyer.dispute(job, "operator cancellation"))
                 proof = escrow.cancel(ph)
                 try:
                     payment.result(timeout=15)
@@ -211,7 +217,7 @@ def run_job(buyer, worker, escrow, amount, cancel):
                 require(invoice_state() == "CANCELED", "invoice cancellation unconfirmed")
                 event, expected = "REFUND", "REFUNDED"
             else:
-                buyer.receive(worker.deliver(job, b"regtest report"))
+                buyer.receive(worker.deliver(job, b"job report"))
                 worker.receive(buyer.accept_delivery(job))
                 proof = escrow.settle(preimage)
                 paid = payment.result(timeout=15)
@@ -226,8 +232,32 @@ def run_job(buyer, worker, escrow, amount, cancel):
     worker.receive(buyer._emit(event, job, {"amount_sats": amount,
                                            "payment_proof": proof}))
     require(chain.state == worker.jobs[job].state == expected, "job state mismatch")
-    print(f"regtest {expected} {amount} sats payment_hash={ph} buyer_debit={delta}",
+    print(f"{escrow.network} {expected} {amount} sats payment_hash={ph} buyer_debit={delta}",
           flush=True)
+    return chain.receipt()
+
+
+def check_data_transaction(bitcoin, mine, receipt):
+    """Exercise the same PSBT and txid code with a distinct regtest marker."""
+    from nodeb.anchor import batch, verify
+    from tools.signet.wallet import fund_data
+
+    def rpc(method, *args):
+        values = [x if isinstance(x, str) else json.dumps(x) for x in args]
+        return json.loads(bitcoin(method, *values))
+
+    data, proofs = batch([receipt], network="regtest")
+    txid, raw = fund_data(rpc, data)
+    require(bitcoin("sendrawtransaction", raw) == txid, "txid mismatch")
+    mine(1)
+    record = rpc("gettransaction", txid)
+    bundle = dict(proofs[0], raw_tx=record["hex"])
+    require(record["confirmations"] >= 1 and verify(bundle, txid, network="regtest"),
+            "regtest inclusion failed")
+    require(not verify(bundle, txid), "regtest incorrectly credited as signet")
+    changed = dict(bundle, receipt=dict(receipt, amount_sats=receipt["amount_sats"] + 1))
+    require(not verify(changed, txid, network="regtest"), "modified receipt accepted")
+    print("regtest OP_RETURN confirmed", txid)
 
 
 def main():
@@ -235,10 +265,11 @@ def main():
         require(shutil.which(binary), "missing " + binary)
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="nodeb-") as temp, ExitStack() as stack:
-        escrow = setup(stack, Path(temp))
+        escrow, bitcoin, mine = setup(stack, Path(temp))
         buyer, worker = Node(Identity.generate()), Node(Identity.generate())
-        run_job(buyer, worker, escrow, 3500, False)
+        receipt = run_job(buyer, worker, escrow, 3500, False)
         run_job(buyer, worker, escrow, 1000, True)
+        check_data_transaction(bitcoin, mine, receipt)
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ from .identity import Identity
 from .policy import Policy
 from .protocol import JobChain, terms_hash
 from .trust import compute_trust
+from .wallet_ledger import apply_wallet_envelopes, ledger_view
 
 
 class Node:
@@ -47,7 +48,7 @@ class Node:
     def receive(self, env):
         """Ingest any signed envelope (own or peer's) into board+chain."""
         self.board.ingest(env)
-        if env["type"] == "CAPABILITY_CARD":
+        if env["type"] in ("CAPABILITY_CARD", "WALLET_BIND", "WALLET_REVOKE"):
             return env
         chain = self.jobs.get(env["job_id"])
         if chain is None:
@@ -59,7 +60,8 @@ class Node:
     def sync_board(self):
         """Pull every board envelope into local job chains, in order."""
         job_ids = {e["job_id"] for e in self.board.envelopes.values()
-                   if e["type"] != "CAPABILITY_CARD"}
+                   if e["type"] not in ("CAPABILITY_CARD",
+                                        "WALLET_BIND", "WALLET_REVOKE")}
         for jid in job_ids:
             for env in self.board.job_envelopes(jid):
                 chain = self.jobs.get(jid)
@@ -185,10 +187,57 @@ class Node:
         return compute_trust(node_id or self.node_id, receipts,
                              now=self.clock(), **kw)
 
+
+    def bind_wallet(self, rail, network, wallet_id, caps=None,
+                    valid_until=None):
+        """Identity signs a WALLET_BIND. Never includes private material.
+        Caps are recorded; enforcement stays in policy.py (outside model)."""
+        if rail not in ("SIMULATED", "regtest", "signet"):
+            raise ValueError("rail must be SIMULATED, regtest, or signet")
+        payload = {
+            "rail": rail,
+            "network": network,
+            "wallet_id": wallet_id,
+            "caps": caps or {},
+            "valid_until": valid_until,
+        }
+        return self._emit("WALLET_BIND", "wallet", payload)
+
+    def revoke_wallet(self, wallet_id=None, wallet_key=None,
+                      binding_hash=None, reason=""):
+        payload = {"reason": reason}
+        if wallet_key:
+            payload["wallet_key"] = wallet_key
+        if wallet_id:
+            payload["wallet_id"] = wallet_id
+        if binding_hash:
+            payload["binding_hash"] = binding_hash
+        return self._emit("WALLET_REVOKE", "wallet", payload)
+
+    def wallet_ledger(self, now=None):
+        """Identity ledger: bindings + balances computed from signed
+        envelopes and receipts only."""
+        now = now if now is not None else self.clock()
+        envs = list(self.board.envelopes.values())
+        state = apply_wallet_envelopes(envs, self.node_id, now)
+        receipts = [c.receipt() for c in self.jobs.values() if c.receipt()]
+        return ledger_view(self.node_id, state, receipts,
+                           sim_ledger=self.ledger,
+                           rail_label="SIMULATED")
+
     def wallet(self):
-        return {"node_id": self.node_id, "rail": "SIMULATED",
-                "sim_balance_sats": self.ledger.balance(self.node_id),
-                "label": "SIMULATED sats — not Bitcoin"}
+        view = self.wallet_ledger()
+        return {
+            "node_id": self.node_id,
+            "rail": "SIMULATED",
+            "sim_balance_sats": self.ledger.balance(self.node_id),
+            "label": "SIMULATED sats — not Bitcoin",
+            "bindings_active": view["bindings_active"],
+            "earned_sats": view["earned_sats"],
+            "spent_sats": view["spent_sats"],
+            "settled_jobs": view["settled_jobs"],
+            "active_bindings": view["active_bindings"],
+        }
 
 
 # -- persistence -------------------------------------------------------

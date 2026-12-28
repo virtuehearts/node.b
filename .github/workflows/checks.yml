@@ -37,7 +37,7 @@ jobs:
               threading.Thread(target=server.serve_forever, daemon=True).start()
               subprocess.run([chrome, "--headless", "--disable-gpu", "--no-first-run",
                               f"--user-data-dir={home}/profile", "--window-size=1366,768",
-                              "--virtual-time-budget=3000", "--screenshot=first-run.png",
+                              "--virtual-time-budget=3000", f"--screenshot={pathlib.Path.cwd() / 'first-run.png'}",
                               f"http://127.0.0.1:{server.server_port}/"], check=True, timeout=60)
               server.shutdown()
       - uses: actions/upload-artifact@v4

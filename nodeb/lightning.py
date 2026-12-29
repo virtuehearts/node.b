@@ -30,6 +30,11 @@ def _b64(raw: bytes) -> str:
     return base64.b64encode(raw).decode()
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise LightningError("LND redirect refused")
+
+
 class LndRestClient:
     def __init__(self, base_url, network, macaroon_hex=None,
                  macaroon_path=None, tls_cert_path=None,
@@ -73,14 +78,18 @@ class LndRestClient:
         )
 
     def _call(self, method, path, body=None):
+        if method == "POST":
+            self.get_info()
         req = urllib.request.Request(
             self.base_url + path, method=method,
             data=json.dumps(body).encode() if body is not None else None,
             headers={"Grpc-Metadata-macaroon": self._macaroon,
                      "Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, context=self._ctx,
-                                        timeout=self.timeout) as resp:
+            opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler({}),
+                urllib.request.HTTPSHandler(context=self._ctx), NoRedirect())
+            with opener.open(req, timeout=self.timeout) as resp:
                 raw = resp.read().decode()
         except urllib.error.HTTPError as e:
             raise LightningError(
@@ -98,12 +107,16 @@ class LndRestClient:
     def get_info(self):
         info = self._call("GET", "/v1/getinfo")
         chains = info.get("chains") or []
+        if not chains:
+            raise LightningError("missing chain")
         for c in chains:
             net = (c.get("network") or "").lower()
             if net and net not in ALLOWED_NETWORKS and net != "mainnet":
                 raise LightningError(f"unexpected LND network {net!r}")
             if net == "mainnet":
                 raise LightningError("LND reports mainnet — refused in v0")
+            if net != self.network or c.get("chain") != "bitcoin":
+                raise LightningError("LND chain mismatch")
         return info
 
     def add_hold_invoice(self, payment_hash_hex, amount_sats, memo="",

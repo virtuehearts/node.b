@@ -19,6 +19,9 @@ class Policy:
     allow: list = field(default_factory=list)   # empty = anyone not denied
     deny: list = field(default_factory=list)
     mute: list = field(default_factory=list)
+    board_enabled: bool = True
+    board_max_per_post: int = 250
+    board_max_per_day: int = 1000
 
     def to_dict(self):
         return dict(self.__dict__)
@@ -44,7 +47,7 @@ class Policy:
                     spent_today_sats=0, human_approved=False):
         self._counterparty(counterparty)
         self._job_type(job_type)
-        if amount_sats <= 0:
+        if type(amount_sats) is not int or amount_sats <= 0:
             raise PolicyRefusal("amount must be positive sats")
         if amount_sats > self.max_sats_per_job and not human_approved:
             raise PolicyRefusal(

@@ -4,6 +4,7 @@ import json
 import sys
 
 from . import __version__
+from .guard import decode
 
 TOOLS = [
     {"name": "nodeb_jobs_list", "description": "List jobs on the board",
@@ -44,7 +45,7 @@ def handle(node, req):
         node.sync_board()
         if name == "nodeb_jobs_list":
             out = [{"job_id": j, "state": c.state, "post": c.post,
-                    "bids": c.bids} for j, c in node.jobs.items()]
+                    "bids": c.bids, "untrusted": True} for j, c in node.jobs.items()]
         elif name == "nodeb_job_post":
             env = node.post_job(**args)
             out = {"job_id": env["job_id"]}
@@ -73,12 +74,13 @@ def serve_stdio(node, store=None, inp=None, out=None):
         if not line.strip():
             continue
         try:
-            resp = handle(node, json.loads(line))
+            resp = handle(node, decode(line.encode()))
         except Exception as e:  # noqa: BLE001
             resp = {"jsonrpc": "2.0", "id": None,
                     "error": {"code": -32603, "message": str(e)}}
+        else:
+            if store:
+                store.save(node)  # End session on failed commit.
         if resp is not None:
             out.write(json.dumps(resp) + "\n")
             out.flush()
-        if store:
-            store.save(node)

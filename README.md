@@ -87,11 +87,9 @@ Read the [MANIFESTO](MANIFESTO.md). Design: [SPEC.md](SPEC.md). Helper rules: [A
   and a verifier run against a live signet txid remain outstanding.
 - On-chain multisig escrow for large jobs: designed in SPEC.md,
   not implemented.
-- Board gossip is pull-sync between boards (HTTP export / state
-  dirs), not a full P2P network. Relay/no-IP routing is future work.
-- Posting bonds / anti-spam economics: designed, not implemented.
-- The daemon binds localhost only and has no auth token yet —
-  do not expose it to a network.
+- Board sync accepts local state directories or public HTTPS origins.
+- Local signed listings charge SIMULATED fees only. See [SPEC](SPEC.md).
+- The loopback daemon requires a bearer token. Read [SECURITY](SECURITY.md) before setup.
 
 ## ceti-node compatibility
 
@@ -141,6 +139,7 @@ python3 -m nodeb --home ./alice counter <job_id> 3000
 python3 -m nodeb --home ./alice client --port 8742
 
 # daemon (localhost API + board gossip) and MCP for other agents
+# Set NODEB_DAEMON_TOKEN privately first. Do not print it.
 python3 -m nodeb --home ./alice daemon --port 8741
 python3 -m nodeb --home ./alice mcp
 ```

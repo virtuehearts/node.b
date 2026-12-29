@@ -10,13 +10,13 @@ TYPES = {
     "JOB_POST", "BID", "COUNTER", "ACCEPT", "ESCROW_FUNDED", "DELIVER",
     "ACCEPT_DELIVERY", "DISPUTE", "RELEASE", "REFUND", "RATE",
     "CAPABILITY_CARD",
-    "WALLET_BIND", "WALLET_REVOKE",
+    "WALLET_BIND", "WALLET_REVOKE", "BOARD_POST",
 }
 
 
 def canonical(obj) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=False).encode()
+                      allow_nan=False, ensure_ascii=False).encode()
 
 
 def sha256_hex(data: bytes) -> str:
@@ -50,6 +50,17 @@ def make_envelope(identity, type_, job_id, payload, prev_hash="",
 def verify_envelope(env) -> bool:
     """Signature, hash, and sender<->pubkey binding. Board-safe check."""
     try:
+        fields = {"v", "type", "job_id", "sender", "public_key", "ts",
+                  "prev_hash", "nonce", "payload", "hash", "sig"}
+        if not isinstance(env, dict) or set(env) != fields:
+            return False
+        if (type(env["ts"]) is not int or type(env["v"]) is not int or
+                not isinstance(env["payload"], dict) or
+                any(not isinstance(env[k], str) or len(env[k]) > 256
+                    for k in fields - {"v", "ts", "payload"}) or
+                not env["nonce"] or not env["job_id"] or
+                len(canonical(env)) > 65536):
+            return False
         if env["type"] not in TYPES or env["v"] != 1:
             return False
         pub = bytes.fromhex(env["public_key"])
@@ -62,5 +73,5 @@ def verify_envelope(env) -> bool:
             return False
         return verify(env["public_key"], bytes.fromhex(env["hash"]),
                       env["sig"])
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, RecursionError, OverflowError):
         return False

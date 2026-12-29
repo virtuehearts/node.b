@@ -12,6 +12,7 @@ proven (Astra PR #1), public testnet is unproven, no mainnet path.
 """
 import base64
 import json
+import threading
 import secrets
 import subprocess
 import sys
@@ -24,6 +25,7 @@ from urllib.parse import unquote, urlparse
 from . import __version__
 from .envelope import EnvelopeError
 from .identity import Identity
+from .guard import read_request
 from .node import NodeStore
 from .policy import PolicyRefusal
 
@@ -167,7 +169,7 @@ class ClientApp:
             "accept": lambda: node.accept(
                 job_id, b.get("worker") or None,
                 int(b["price_sats"]) if b.get("price_sats") else None,
-                human_approved=bool(b.get("human_approved"))),
+                human_approved=False),
             "fund-sim": lambda: node.fund_escrow_sim(job_id),
             "deliver": lambda: node.deliver(
                 job_id, str(b.get("text", "")).encode(),
@@ -371,8 +373,7 @@ value="Done — here is the work."></div>
 <div><label>Stars (rate)</label><select id="aStars"><option>5</option>
 <option>4</option><option>3</option><option>2</option><option>1</option>
 </select></div></div>
-<label><input type="checkbox" id="aHuman" style="width:auto">
-I am the human owner and approve above-cap spend</label>
+<p>Above-cap requests require local owner review.</p>
 <div id="actionBtns"></div></div>
 </section>
 
@@ -397,8 +398,8 @@ value="&lt;=220 words"></div></div>
 <button class="primary" id="postBtn">Post job (signed)</button></div>
 <div class="sec" style="border:1px solid var(--line);margin-top:12px">
 <b style="color:var(--bright)">Peer sync</b>
-<label>Sync from peer board URL (e.g. http://127.0.0.1:8741)</label>
-<input id="peerUrl" placeholder="http://127.0.0.1:8741">
+<label>Sync from peer board URL (e.g. https://board.example.org)</label>
+<input id="peerUrl" placeholder="https://board.example.org">
 <button id="syncBtn">Sync from peer</button>
 <button id="refreshBtn">Refresh board</button>
 <p class="dim">Boards gossip signed envelopes; a board cannot forge
@@ -677,7 +678,7 @@ function renderThread(){
   btn.onclick=async()=>{const act=btn.dataset.act;
    const body={price_sats:+$("aPrice").value,worker:$("aWorker").value,
     text:$("aText").value,stars:+$("aStars").value,
-    human_approved:$("aHuman").checked,
+
     reason:"via node.b client",comment:"via node.b client"};
    try{const d=await api(`/api/jobs/${SEL}/${act}`,body);
     log(act+" → "+d.state,"ok");refresh()}
@@ -723,6 +724,7 @@ def make_client_server(home, host="127.0.0.1", port=8742):
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise ValueError("node.b client binds localhost only")
     app = ClientApp(home)
+    write_lock = threading.RLock()
     token = secrets.token_hex(16)
     page = PAGE.replace("__TOKEN__", token).replace(
         "__VERSION__", __version__).encode()
@@ -742,10 +744,7 @@ def make_client_server(home, host="127.0.0.1", port=8742):
             self.wfile.write(body)
 
         def _body(self):
-            n = int(self.headers.get("Content-Length") or 0)
-            if n > 1_000_000:
-                raise ValueError("request too large")
-            return json.loads(self.rfile.read(n) or b"{}")
+            return read_request(self)
 
         def do_GET(self):
             path = urlparse(self.path).path
@@ -767,6 +766,10 @@ def make_client_server(home, host="127.0.0.1", port=8742):
                 self._send(400, {"error": str(e)})
 
         def do_POST(self):
+            with write_lock:
+                self._post()
+
+        def _post(self):
             path = urlparse(self.path).path
             try:
                 if self.headers.get("X-Nodeb-Token") != token:

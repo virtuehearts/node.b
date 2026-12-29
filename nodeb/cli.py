@@ -1,5 +1,6 @@
 """nodeb CLI. Usage: python3 -m nodeb --home DIR <command> ..."""
 import argparse
+import os
 import json
 import sys
 import time
@@ -7,6 +8,7 @@ import time
 from . import __version__
 from .client import serve_client
 from .mcp import serve_stdio
+from .forum import decide, submit, view
 from .node import NodeStore
 from .policy import PolicyRefusal
 from .server import make_server
@@ -30,6 +32,17 @@ def main(argv=None):
     d = sub.add_parser("daemon"); d.add_argument("--port", type=int,
                                                  default=8741)
     sub.add_parser("mcp")
+    sub.add_parser("board-list")
+    post = sub.add_parser("board-post")
+    post.add_argument("request_id")
+    post.add_argument("kind", choices=("thread", "job", "reply", "bump"))
+    post.add_argument("--text", default="")
+    post.add_argument("--parent", default="")
+    post.add_argument("--media", default="")
+    for action in ("board-approve", "board-reject"):
+        decision = sub.add_parser(action)
+        decision.add_argument("request_id")
+        decision.add_argument("digest")
     cl = sub.add_parser("client", help="localhost web test client "
                         "(Windows double-click UI)")
     cl.add_argument("--port", type=int, default=8742)
@@ -83,12 +96,20 @@ def main(argv=None):
         elif args.cmd == "init":
             out = node.identity.public_dict()
         elif args.cmd == "daemon":
-            srv = make_server(node, store, port=args.port)
+            srv = make_server(node, store, port=args.port,
+                              token=os.environ.get("NODEB_DAEMON_TOKEN", ""))
             print(f"node.b daemon {node.node_id} on "
                   f"http://127.0.0.1:{args.port} (localhost only)",
                   flush=True)
             srv.serve_forever()
             return 0
+        elif args.cmd == "board-list":
+            out = view(node)
+        elif args.cmd == "board-post":
+            out = submit(node, args.request_id, args.kind, args.text,
+                         args.parent, args.media)
+        elif args.cmd in ("board-approve", "board-reject"):
+            out = decide(node, args.request_id, args.digest, args.cmd == "board-approve")
         elif args.cmd == "mcp":
             serve_stdio(node, store)
             return 0
@@ -142,11 +163,8 @@ def main(argv=None):
             if args.source.startswith("http"):
                 added = node.board.sync_from_url(args.source)
             else:
-                peer = NodeStore(args.source).load()
+                peer = NodeStore(args.source).load(create=False)
                 added = node.board.sync_from(peer.board)
-                # sim ledger is shared fiction: adopt peer balances/holds
-                node.ledger.balances.update(peer.ledger.balances)
-                node.ledger.holds.update(peer.ledger.holds)
             node.sync_board()
             out = {"ingested": added, "jobs": list(node.jobs)}
         elif args.cmd == "card":

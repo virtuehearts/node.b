@@ -84,6 +84,11 @@ class JobChain:
         for k in ("title", "spec", "job_type", "budget_min_sats",
                   "budget_max_sats", "deadline_ts"):
             self._require(k in p, f"JOB_POST missing {k}")
+        self._require(all(type(p[k]) is int for k in (
+            "deadline_ts", "budget_min_sats", "budget_max_sats")) and
+            all(isinstance(p[k], str) for k in ("title", "spec", "job_type")) and
+            type(p.get("auto_release_window_sec")) is int and
+            p["auto_release_window_sec"] > 0, "bad job fields")
         self._require(0 < p["budget_min_sats"] <= p["budget_max_sats"],
                       "bad budget range")
         self.buyer, self.post, self.state = env["sender"], p, "POSTED"
@@ -93,7 +98,7 @@ class JobChain:
                       f"cannot bid in state {self.state}")
         self._require(env["sender"] != self.buyer, "buyer cannot bid")
         price = env["payload"].get("price_sats", 0)
-        self._require(isinstance(price, int) and price > 0, "bad bid price")
+        self._require(type(price) is int and price > 0, "bad bid price")
         self.bids[env["sender"]] = price
         self.state = "NEGOTIATING"
 
@@ -103,7 +108,7 @@ class JobChain:
         self._require(env["sender"] == self.buyer or env["sender"] in self.bids,
                       "only buyer or a bidder may counter")
         price = env["payload"].get("price_sats", 0)
-        self._require(isinstance(price, int) and price > 0, "bad counter price")
+        self._require(type(price) is int and price > 0, "bad counter price")
         if env["sender"] != self.buyer:
             self.bids[env["sender"]] = price
         self.state = "NEGOTIATING"
@@ -115,6 +120,12 @@ class JobChain:
             for k in ("worker", "price_sats", "deadline_ts",
                       "auto_release_window_sec"):
                 self._require(k in terms, f"terms missing {k}")
+            self._require(isinstance(terms, dict) and
+                          type(terms["price_sats"]) is int and terms["price_sats"] > 0
+                          and isinstance(terms["worker"], str) and
+                          all(terms.get(k) == self.post[k] for k in
+                              ("deadline_ts", "auto_release_window_sec", "job_type")),
+                          "invalid terms")
             self._require(terms["worker"] in self.bids,
                           "accepted worker never bid")
             self._require(env["sender"] in (self.buyer, terms["worker"]),
@@ -146,6 +157,10 @@ class JobChain:
                       "escrow amount must equal agreed price")
         self._require(p.get("terms_hash") == self.terms_hash,
                       "escrow not bound to agreed terms")
+        self._require(p.get("rail") in ("SIMULATED", "LIGHTNING") and
+                      p.get("network") in (("regtest", "signet", "testnet", "simnet")
+                      if p["rail"] == "LIGHTNING" else (None, "local")),
+                      "unsupported escrow network")
         self.escrow, self.state = p, "ESCROW_FUNDED"
 
     def _on_deliver(self, env, now):

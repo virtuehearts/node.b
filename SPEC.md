@@ -219,3 +219,20 @@ node B, delivered, accepted, paid, rated both ways, receipt
 anchored in a test batch, trust scores moved — and a tampered
 receipt, a replayed envelope, and a wash-trade pair all fail
 or flatline in tests.
+
+## Local board fees (SIMULATED only)
+
+POST /board/post takes request_id, kind, text and optional parent and media.
+GET /board/posts lists local decisions and receipts. A thread costs 100 sats,
+a job listing 250, a reply 10 and a bump 25. A nonempty media reference adds
+50 sats once. Replies and bumps reference a posted root request ID. These
+amounts move within the local SIM ledger to router.darknet.ca (Treasury).
+No network transfer occurs. BOARD_POST receipts stay local. Ordinary signed
+JOB_POST negotiation records remain free and do not buy a listing.
+
+Identical retries return the existing row. Reusing an ID for different data
+fails. Defaults are board_max_per_post 250 and board_max_per_day 1000 over
+24 hours. Exceeding either or the aggregate daily cap parks the request
+without a debit. The trusted SysOp reviews board-list and decides with
+board-approve ID DIGEST or board-reject ID DIGEST. The board_enabled kill
+switch blocks even pending approvals. See SECURITY.md for operator isolation.

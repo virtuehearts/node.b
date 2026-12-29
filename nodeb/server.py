@@ -1,7 +1,11 @@
 """Localhost HTTP/JSON API + board gossip endpoints. Localhost only:
 the daemon acts as its node, so do not expose it to a network."""
 import json
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import secrets
+from .escrow import EscrowError
+from .guard import read_request, Rate
+from .forum import submit, view
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse
 
 from . import __version__
@@ -9,11 +13,30 @@ from .envelope import EnvelopeError
 from .policy import PolicyRefusal
 
 
-def make_server(node, store=None, host="127.0.0.1", port=0):
+def make_server(node, store=None, host="127.0.0.1", port=0, *, token=None, rate=120):
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise ValueError("node.b daemon binds localhost only in v0")
 
+    if token is None:
+        token = secrets.token_urlsafe(32)
+    if len(token) < 32 or not token.isascii() or not token.isprintable():
+        raise ValueError("daemon token must have at least 32 printable ASCII characters")
+    limiter = Rate(rate)
+
     class Handler(BaseHTTPRequestHandler):
+        timeout = 5
+
+        def _allowed(self):
+            if not limiter.allow():
+                self._send(429, {"error": "rate limited"})
+                return False
+            auth = self.headers.get_all("Authorization", [])
+            if (len(auth) != 1 or not secrets.compare_digest(
+                    auth[0].encode(), ("Bearer " + token).encode())):
+                self._send(401, {"error": "daemon authentication required"})
+                return False
+            return True
+
         def log_message(self, *a):
             pass
 
@@ -26,14 +49,21 @@ def make_server(node, store=None, host="127.0.0.1", port=0):
             self.wfile.write(body)
 
         def _body(self):
-            n = int(self.headers.get("Content-Length") or 0)
-            return json.loads(self.rfile.read(n) or b"{}")
+            return read_request(self)
 
         def _save(self):
             if store:
-                store.save(node)
+                try:
+                    store.save(node)
+                except Exception:
+                    self.server.unavailable = True
+                    raise
 
         def do_GET(self):
+            if not self._allowed():
+                return
+            if getattr(self.server, "unavailable", False):
+                return self._send(503, {"error": "restart after storage failure"})
             path = urlparse(self.path).path
             try:
                 if path in ("/", "/health"):
@@ -51,9 +81,11 @@ def make_server(node, store=None, host="127.0.0.1", port=0):
                     self._send(200, {"jobs": [
                         {"job_id": jid, "state": c.state,
                          "buyer": c.buyer, "worker": c.worker,
-                         "post": c.post, "bids": c.bids,
+                         "post": c.post, "bids": c.bids, "untrusted": True,
                          "price_sats": c.price}
                         for jid, c in node.jobs.items()]})
+                elif path == "/board/posts":
+                    self._send(200, view(node))
                 elif path == "/board/export":
                     self._send(200, node.board.export())
                 elif path == "/board/cards":
@@ -70,10 +102,18 @@ def make_server(node, store=None, host="127.0.0.1", port=0):
                 self._send(400, {"error": str(e)})
 
         def do_POST(self):
+            if not self._allowed():
+                return
+            if getattr(self.server, "unavailable", False):
+                return self._send(503, {"error": "restart after storage failure"})
             path = urlparse(self.path).path
             try:
                 b = self._body()
-                if path == "/board/ingest":
+                if "human_approved" in b:
+                    raise PolicyRefusal("owner approval is local only")
+                if path == "/board/post":
+                    out = submit(node, **b)
+                elif path == "/board/ingest":
                     added = node.board.import_export(
                         {"envelopes": b.get("envelopes", [b])})
                     node.sync_board()
@@ -111,7 +151,11 @@ def make_server(node, store=None, host="127.0.0.1", port=0):
             except PolicyRefusal as e:
                 self._send(403, {"error": e.reason,
                                  "needs_human": e.needs_human})
-            except (EnvelopeError, KeyError, TypeError, ValueError) as e:
+            except OSError:
+                self._send(503, {"error": "storage or transport failure"})
+            except (EnvelopeError, EscrowError, KeyError, IndexError, TypeError, AttributeError, ValueError) as e:
                 self._send(400, {"error": str(e)})
 
-    return ThreadingHTTPServer((host, port), Handler)
+    srv = HTTPServer((host, port), Handler)
+    srv.auth_token = token
+    return srv

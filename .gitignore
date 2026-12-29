@@ -26,3 +26,6 @@ __pycache__/
 # release artifacts
 dist/
 *.zip
+
+.nodeb-*
+.writer.lock

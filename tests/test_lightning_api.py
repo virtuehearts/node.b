@@ -109,7 +109,8 @@ class TestLightningAdapter(unittest.TestCase):
         self.assertEqual(proof["payment_hash"], ph)
         self.assertEqual(proof["network"], "regtest")
         self.assertEqual(self.mock.invoices[ph], "SETTLED")
-        paths = [c[1] for c in self.mock.calls]
+        paths = [c[1] for c in self.mock.calls if c[0] == "POST"]
+        self.assertEqual([c[0] for c in self.mock.calls], ["GET", "POST"] * 3)
         self.assertEqual(paths, ["/v2/invoices/hodl",
                                  "/v1/channels/transactions",
                                  "/v2/invoices/settle"])
@@ -149,7 +150,8 @@ class TestHttpApi(unittest.TestCase):
                 req = urllib.request.Request(
                     base + path, method=method,
                     data=json.dumps(body).encode() if body else None,
-                    headers={"Content-Type": "application/json"})
+                    headers={"Content-Type": "application/json",
+                             "Authorization": "Bearer " + srv.auth_token})
                 with urllib.request.urlopen(req, timeout=5) as r:
                     return json.loads(r.read())
             self.assertTrue(call("GET", "/health")["ok"])
